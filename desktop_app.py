@@ -61,7 +61,10 @@ def main() -> None:
             min_size=(820, 560),
             background_color="#000000",
         )
-        webview.start(gui="edgechromium")
+        if sys.platform == "win32":
+            webview.start(gui="edgechromium")
+        else:
+            webview.start()
     finally:
         # Always tear down the HTTPS tunnel (Tailscale Funnel / Cloudflare) when the window closes
         try:

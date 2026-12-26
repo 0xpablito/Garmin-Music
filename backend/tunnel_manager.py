@@ -1,7 +1,12 @@
 import json
+import os
+import platform
 import re
 import shutil
+import stat
 import subprocess
+import sys
+import tarfile
 import threading
 import time
 from pathlib import Path
@@ -12,10 +17,26 @@ import httpx
 from backend.config import CLOUDFLARED_EXE, DEFAULT_PORT
 from backend.db import get_setting
 
-CLOUDFLARED_WIN_URL = (
-    "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
-)
+IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+NO_WINDOW_FLAG = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WINDOWS else 0
 TRYCLOUDFLARE_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com", re.IGNORECASE)
+
+
+def _get_cloudflared_download_url() -> tuple[str, bool]:
+    """Return (download_url, is_tgz) for the current OS & CPU architecture."""
+    base = "https://github.com/cloudflare/cloudflared/releases/latest/download"
+    machine = platform.machine().lower()
+    if IS_WINDOWS:
+        return f"{base}/cloudflared-windows-amd64.exe", False
+    if IS_MACOS:
+        if machine in ("arm64", "aarch64"):
+            return f"{base}/cloudflared-darwin-arm64.tgz", True
+        return f"{base}/cloudflared-darwin-amd64.tgz", True
+    # Linux fallback
+    if machine in ("arm64", "aarch64"):
+        return f"{base}/cloudflared-linux-arm64", False
+    return f"{base}/cloudflared-linux-amd64", False
 
 
 class TunnelManager:
@@ -33,10 +54,19 @@ class TunnelManager:
         on_path = shutil.which("tailscale")
         if on_path:
             return on_path
-        for candidate in (
-            Path(r"C:\Program Files\Tailscale\tailscale.exe"),
-            Path(r"C:\Program Files (x86)\Tailscale\tailscale.exe"),
-        ):
+        candidates = (
+            (
+                Path(r"C:\Program Files\Tailscale\tailscale.exe"),
+                Path(r"C:\Program Files (x86)\Tailscale\tailscale.exe"),
+            )
+            if IS_WINDOWS
+            else (
+                Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale"),
+                Path("/opt/homebrew/bin/tailscale"),
+                Path("/usr/local/bin/tailscale"),
+            )
+        )
+        for candidate in candidates:
             if candidate.exists():
                 return str(candidate)
         return None
@@ -85,16 +115,34 @@ class TunnelManager:
         with self._lock:
             self._status = "starting"
             self._error = ""
-        tmp = CLOUDFLARED_EXE.with_suffix(".downloading")
+        url, is_tgz = _get_cloudflared_download_url()
+        tmp = CLOUDFLARED_EXE.with_suffix(".tgz.downloading" if is_tgz else ".downloading")
         try:
             with httpx.Client(timeout=120.0, follow_redirects=True) as client:
-                with client.stream("GET", CLOUDFLARED_WIN_URL) as resp:
+                with client.stream("GET", url) as resp:
                     resp.raise_for_status()
                     with tmp.open("wb") as f:
                         for chunk in resp.iter_bytes(chunk_size=131072):
                             if chunk:
                                 f.write(chunk)
-            tmp.replace(CLOUDFLARED_EXE)
+            if is_tgz:
+                with tarfile.open(tmp, "r:gz") as tf:
+                    member = next(
+                        (m for m in tf.getmembers() if m.isfile() and os.path.basename(m.name) == "cloudflared"),
+                        None,
+                    )
+                    if not member:
+                        raise RuntimeError("Binaire cloudflared introuvable dans l'archive .tgz.")
+                    extracted = tf.extractfile(member)
+                    if not extracted:
+                        raise RuntimeError("Impossible d'extraire cloudflared.")
+                    CLOUDFLARED_EXE.write_bytes(extracted.read())
+                tmp.unlink(missing_ok=True)
+            else:
+                tmp.replace(CLOUDFLARED_EXE)
+
+            if not IS_WINDOWS:
+                CLOUDFLARED_EXE.chmod(CLOUDFLARED_EXE.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
             return CLOUDFLARED_EXE
         except Exception as exc:
             tmp.unlink(missing_ok=True)
@@ -155,25 +203,40 @@ class TunnelManager:
                 self._error = ""
 
             try:
-                # On Windows, tailscale-ipn.exe loads the user profile into tailscaled.
-                # Launch it silently if not running so the user never has to open Tailscale manually.
-                ts_gui = Path(ts_bin).parent / "tailscale-ipn.exe"
-                if ts_gui.exists():
-                    chk = subprocess.run(
-                        ["tasklist", "/FI", "IMAGENAME eq tailscale-ipn.exe"],
-                        capture_output=True,
-                        text=True,
-                        timeout=4,
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                    )
-                    if "tailscale-ipn.exe" not in (chk.stdout or ""):
-                        subprocess.Popen(
-                            [str(ts_gui)],
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                if IS_WINDOWS:
+                    # On Windows, tailscale-ipn.exe loads the user profile into tailscaled.
+                    ts_gui = Path(ts_bin).parent / "tailscale-ipn.exe"
+                    if ts_gui.exists():
+                        chk = subprocess.run(
+                            ["tasklist", "/FI", "IMAGENAME eq tailscale-ipn.exe"],
+                            capture_output=True,
+                            text=True,
+                            timeout=4,
+                            creationflags=NO_WINDOW_FLAG,
                         )
-                        time.sleep(2.5)
+                        if "tailscale-ipn.exe" not in (chk.stdout or ""):
+                            subprocess.Popen(
+                                [str(ts_gui)],
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                creationflags=NO_WINDOW_FLAG,
+                            )
+                            time.sleep(2.5)
+                elif IS_MACOS:
+                    # On macOS, open Tailscale.app in the background if installed
+                    if Path("/Applications/Tailscale.app").exists():
+                        chk = subprocess.run(
+                            ["pgrep", "-x", "Tailscale"],
+                            capture_output=True,
+                            timeout=4,
+                        )
+                        if chk.returncode != 0:
+                            subprocess.Popen(
+                                ["open", "-g", "-a", "Tailscale"],
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                            )
+                            time.sleep(2.5)
 
                 # Automatically reconnect Tailscale
                 subprocess.run(
@@ -181,7 +244,7 @@ class TunnelManager:
                     capture_output=True,
                     text=True,
                     timeout=15,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    creationflags=NO_WINDOW_FLAG,
                 )
 
                 ts = self.detect_tailscale()
@@ -322,16 +385,26 @@ class TunnelManager:
                         )
                     except Exception:
                         pass
-                # Also close the Tailscale tray app if running
-                try:
-                    subprocess.run(
-                        ["taskkill", "/F", "/IM", "tailscale-ipn.exe"],
-                        capture_output=True,
-                        timeout=4,
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                    )
-                except Exception:
-                    pass
+                # Also close the Tailscale tray/menu-bar app if running
+                if IS_WINDOWS:
+                    try:
+                        subprocess.run(
+                            ["taskkill", "/F", "/IM", "tailscale-ipn.exe"],
+                            capture_output=True,
+                            timeout=4,
+                            creationflags=NO_WINDOW_FLAG,
+                        )
+                    except Exception:
+                        pass
+                elif IS_MACOS:
+                    try:
+                        subprocess.run(
+                            ["osascript", "-e", 'quit app "Tailscale"'],
+                            capture_output=True,
+                            timeout=4,
+                        )
+                    except Exception:
+                        pass
         return self.status()
 
     def status(self) -> Dict[str, Any]:

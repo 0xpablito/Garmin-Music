@@ -1,6 +1,6 @@
 # GarminYTM Sync
 
-Application desktop Windows pour synchroniser des playlists **YouTube Music** et **Tidal** directement en **Wi-Fi (sans câble)** vers une montre **Garmin** compatible musique via l'application gratuite **SubMusic** (Garmin Connect IQ Store).
+Application desktop **Windows & macOS** pour synchroniser des playlists **YouTube Music** et **Tidal** directement en **Wi-Fi (sans câble)** vers une montre **Garmin** compatible musique via l'application gratuite **SubMusic** (Garmin Connect IQ Store).
 
 ## Fonctionnalités
 
@@ -24,13 +24,13 @@ Application desktop Windows pour synchroniser des playlists **YouTube Music** et
   * Toutes les données (fichiers audio, base SQLite, tokens) restent **100 % en local** dans `data/`.
   * Depuis l'URL HTTPS publique, l'interface web (`/`) et `/api/*` sont **bloqués (`404`)** : seule l'API `/rest/*` protégée par identifiant + mot de passe répond, et uniquement tant que la fenêtre est ouverte.
 
-## Installation rapide (Windows)
+## Installation rapide
 
 ### Prérequis
-* **Windows 10 / 11**
-* **Python 3.10+** — https://python.org (cocher *Add Python to PATH* à l'installation)
+* **Windows 10 / 11** ou **macOS 12+** (Apple Silicon & Intel)
+* **Python 3.10+** — https://python.org (sur Windows, cocher *Add Python to PATH* ; sur macOS, aussi possible via `brew install python`)
 
-### Étapes
+### Windows
 1. Télécharge le dépôt :
    * **Option simple :** clique sur **Code → Download ZIP** puis extrais l'archive, **ou**
    * **Avec Git :**
@@ -41,7 +41,15 @@ Application desktop Windows pour synchroniser des playlists **YouTube Music** et
 2. Double-clique sur **`install.bat`** (crée l'environnement Python, installe les dépendances et place le raccourci **GarminYTM Sync** sur le Bureau).
 3. Double-clique sur **`GarminYTM Sync`** sur le Bureau pour lancer l'application.
 
-> `ffmpeg` et `cloudflared` sont téléchargés automatiquement au premier lancement : aucune installation manuelle supplémentaire n'est nécessaire.
+### macOS
+1. Télécharge le dépôt (**Code → Download ZIP** puis extrais, ou `git clone https://github.com/0xpablito/Garmin-Music.git`).
+2. Ouvre le Terminal dans le dossier du projet et lance :
+   ```bash
+   chmod +x install.sh && ./install.sh
+   ```
+3. Double-clique sur **`GarminYTM Sync.app`** créé sur ton Bureau pour lancer l'application *(si macOS affiche un avertissement la première fois : clic droit → **Ouvrir**)*.
+
+> `ffmpeg` et `cloudflared` sont téléchargés automatiquement au premier lancement sur Windows et macOS (Apple Silicon & Intel) : aucune installation manuelle supplémentaire n'est nécessaire.
 
 ## Choix du tunnel HTTPS (sans câble)
 
@@ -49,11 +57,11 @@ Les montres Garmin exigent une adresse **`https://`** valide pour télécharger 
 
 | Mode | Installation | Avantage | Inconvénient |
 | --- | --- | --- | --- |
-| **Tailscale Funnel *(Recommandé)*** | Compte gratuit [Tailscale](https://tailscale.com/download/windows) | **URL HTTPS fixe à vie** : la montre est configurée **une seule fois**. Tailscale s'ouvre et se ferme automatiquement avec l'application. | Nécessite 2 minutes de configuration initiale. |
+| **Tailscale Funnel *(Recommandé)*** | Compte gratuit [Tailscale](https://tailscale.com/download) | **URL HTTPS fixe à vie** : la montre est configurée **une seule fois**. Tailscale s'ouvre et se ferme automatiquement avec l'application. | Nécessite 2 minutes de configuration initiale. |
 | **Cloudflare Quick *(Par défaut)*** | Aucune (téléchargé automatiquement) | Fonctionne immédiatement sans compte ni logiciel tiers. | L'URL change à chaque redémarrage de l'app (à remettre dans SubMusic). |
 
 ### Activer Tailscale Funnel (recommandé)
-1. Installe [Tailscale pour Windows](https://tailscale.com/download/windows) et connecte-toi.
+1. Installe [Tailscale](https://tailscale.com/download) (Windows ou macOS) et connecte-toi.
 2. Dans la [console admin Tailscale → DNS](https://login.tailscale.com/admin/dns), active **MagicDNS**, **HTTPS Certificates** et **Funnel**.
 3. Dans **GarminYTM Sync → Ma montre → Options avancées du tunnel**, sélectionne **Tailscale Funnel** puis clique sur **Relancer**.
 4. Une fois activé, l'application reconnecte automatiquement Tailscale à l'ouverture et coupe tout (`funnel reset` + `down`) à la fermeture de la fenêtre.
@@ -65,5 +73,6 @@ Les montres Garmin exigent une adresse **`https://`** valide pour télécharger 
 3. Sur la montre : **Musique → Fournisseurs → SubMusic → Playlists → Sync** (en Wi-Fi, sans câble).
 
 
+## Licence
 
 MIT — voir [LICENSE](LICENSE).

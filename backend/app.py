@@ -54,28 +54,53 @@ from backend.ytm_service import (
 )
 
 # ---------------------------------------------------------------------------
-# Windows Startup auto-launch helper
+# OS Startup auto-launch helper (Windows Startup / macOS LaunchAgent)
 # ---------------------------------------------------------------------------
 
-def _startup_vbs_path() -> Path:
-    appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
-    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "GarminYTMSync.vbs"
+def _startup_entry_path() -> Path:
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+        return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "GarminYTMSync.vbs"
+    return Path.home() / "Library" / "LaunchAgents" / "com.garminytm.sync.plist"
 
 
 def is_windows_startup_enabled() -> bool:
-    return _startup_vbs_path().exists()
+    return _startup_entry_path().exists()
 
 
 def set_windows_startup(enabled: bool) -> bool:
-    target = _startup_vbs_path()
+    target = _startup_entry_path()
     if enabled:
-        launcher = ROOT_DIR / "scripts" / "start-headless.vbs"
         target.parent.mkdir(parents=True, exist_ok=True)
-        vbs_code = (
-            'Set WshShell = CreateObject("WScript.Shell")\n'
-            f'WshShell.Run """{launcher}""", 0, False\n'
-        )
-        target.write_text(vbs_code, encoding="utf-8")
+        if os.name == "nt":
+            launcher = ROOT_DIR / "scripts" / "start-headless.vbs"
+            vbs_code = (
+                'Set WshShell = CreateObject("WScript.Shell")\n'
+                f'WshShell.Run """{launcher}""", 0, False\n'
+            )
+            target.write_text(vbs_code, encoding="utf-8")
+        else:
+            py_bin = ROOT_DIR / ".venv" / "bin" / "python"
+            run_py = ROOT_DIR / "run.py"
+            plist = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.garminytm.sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{py_bin}</string>
+    <string>{run_py}</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{ROOT_DIR}</string>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>
+"""
+            target.write_text(plist, encoding="utf-8")
     else:
         target.unlink(missing_ok=True)
     return is_windows_startup_enabled()
