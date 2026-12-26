@@ -64,32 +64,6 @@ Les montres Garmin exigent une adresse **`https://`** valide pour télécharger 
 2. Dans **GarminYTM Sync → Ma montre**, copie les 3 informations (`Server Address`, `Username`, `API key`) dans les paramètres de **SubMusic** sur ton téléphone, avec **API backend : `Subsonic API`**.
 3. Sur la montre : **Musique → Fournisseurs → SubMusic → Playlists → Sync** (en Wi-Fi, sans câble).
 
-## Structure du projet
 
-```text
-Garmin-Music/
-├── backend/                  # Serveur FastAPI, API Subsonic, YouTube Music, Tidal & tunnels
-│   ├── app.py                # Endpoints locaux & verrouillage de sécurité externe
-│   ├── config.py             # Chemins et constantes
-│   ├── db.py                 # Base SQLite (playlists, titres, qualités, réglages)
-│   ├── subsonic_router.py    # API REST Subsonic optimisée pour SubMusic
-│   ├── tidal_service.py      # OAuth & import de playlists Tidal
-│   ├── tunnel_manager.py     # Gestion Cloudflare Tunnel & Tailscale Funnel
-│   └── ytm_service.py        # Import YouTube Music & téléchargement AAC/MP3
-├── frontend/                 # Interface web desktop (HTML / CSS / JS)
-├── scripts/
-│   ├── start.vbs             # Lanceur silencieux de l'interface desktop
-│   ├── start-headless.vbs    # Lanceur en arrière-plan (démarrage Windows)
-│   └── stop.bat              # Arrêt propre du serveur et des tunnels
-├── assets/
-│   └── app.ico               # Icône de l'application
-├── desktop_app.py            # Point d'entrée fenêtre desktop (pywebview)
-├── run.py                    # Point d'entrée serveur headless / CLI
-├── install.bat               # Installateur Windows en 1 clic
-├── requirements.txt          # Dépendances Python
-└── LICENSE                   # Licence MIT
-```
-
-## Licence
 
 MIT — voir [LICENSE](LICENSE).
