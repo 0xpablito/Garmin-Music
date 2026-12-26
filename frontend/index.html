@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GarminYTM Sync</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="workspace">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-box sidebar-top">
+        <div class="brand-row">
+          <div class="brand-left">
+            <div class="brand-mark" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </div>
+            <span class="brand-name">GarminYTM</span>
+          </div>
+          <button id="globalSyncMini" class="icon-btn" title="Tout synchroniser" onclick="triggerSyncAll()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Simple unified connection indicator: spinner -> green checkmark -->
+        <button id="healthChip" class="health-chip" onclick="openView('watch')" title="Statut de connexion Forerunner 265">
+          <div id="healthIcon" class="health-icon loading">
+            <div class="spinner"></div>
+          </div>
+          <div class="health-text">
+            <div id="healthTitle" class="health-title">Connexion...</div>
+            <div id="healthSub" class="health-sub">Démarrage de Tailscale</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="sidebar-box sidebar-library">
+        <div class="library-header">
+          <span class="library-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            </svg>
+            Playlists
+          </span>
+          <button class="icon-btn" title="Ajouter une playlist" onclick="openAddModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="sidebarPlaylists" class="library-list"></div>
+
+        <div class="sidebar-footer">
+          <button id="nav-watch" class="nav-link" onclick="openView('watch')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="6"/>
+              <polyline points="12 10 12 12 13 13"/>
+              <path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/>
+              <path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/>
+            </svg>
+            Ma montre
+          </button>
+          <button id="nav-settings" class="nav-link" onclick="openView('settings')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            Préférences
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN STAGE -->
+    <main class="stage">
+      <!-- Slim live sync progress strip -->
+      <div id="topSyncBar" class="top-sync-bar">
+        <div class="sync-bar-left">
+          <div class="spinner sm"></div>
+          <span id="topSyncMsg" class="sync-bar-msg">Synchronisation...</span>
+        </div>
+        <div class="sync-bar-track">
+          <div id="topSyncFill" class="sync-bar-fill"></div>
+        </div>
+        <button class="copy-mini" onclick="cancelSync()">Arrêter</button>
+      </div>
+
+      <div class="stage-scroll">
+        <!-- VIEW: PLAYLIST DETAIL / EMPTY -->
+        <div id="view-playlist">
+          <div id="emptyState" class="empty-hero" style="display:none;">
+            <div class="brand-mark" style="width:52px;height:52px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </div>
+            <h2>Ta musique, sur ta montre</h2>
+            <p>Ajoute une playlist YouTube Music ou Tidal pour la synchroniser sans câble vers ta Forerunner 265.</p>
+            <button class="btn-spotify" onclick="openAddModal()">Ajouter une playlist</button>
+          </div>
+
+          <div id="playlistDetail" style="display:none;">
+            <div class="hero-wrap">
+              <div class="playlist-hero">
+                <div id="heroCoverWrap"></div>
+                <div class="hero-info">
+                  <div class="hero-kicker">Playlist · Forerunner 265</div>
+                  <h1 id="heroTitle" class="hero-title">—</h1>
+                  <div id="heroMeta" class="hero-meta"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-bar">
+              <div class="action-left">
+                <button id="syncPlaylistBtn" class="btn-spotify" onclick="syncCurrentPlaylist()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                    <path d="M16 16h5v5"/>
+                  </svg>
+                  Sync
+                </button>
+                <button id="addTracksToCustomBtn" class="btn-ghost btn-sm" style="display:none;" onclick="openPickerForCurrentPlaylist()">
+                  + Ajouter des titres
+                </button>
+                <button id="playlistQualityBtn" class="q-pill q-pill-lg" title="Changer la qualité audio de toute la playlist" onclick="openPlaylistQualityMenu(event)">
+                  192k ▾
+                </button>
+                <label class="toggle">
+                  <input type="checkbox" id="playlistEnabledToggle" onchange="toggleCurrentPlaylist(this.checked)" />
+                  <span>Visible sur la montre</span>
+                </label>
+              </div>
+              <div class="action-right">
+                <button class="btn-ghost btn-sm btn-subtle-danger" onclick="deleteCurrentPlaylist()">Supprimer</button>
+              </div>
+            </div>
+
+            <div class="track-table-head">
+              <span style="text-align:center;" title="Inclure dans la synchronisation">✓</span>
+              <span style="text-align:center;">#</span>
+              <span>Titre</span>
+              <span style="text-align:center;">Qualité</span>
+              <span style="text-align:right;">Durée</span>
+              <span style="text-align:center;">État</span>
+            </div>
+            <div id="trackList"></div>
+          </div>
+        </div>
+
+        <!-- VIEW: TOUS LES TITRES (BIBLIOTHÈQUE MUTUALISÉE) -->
+        <div id="view-library" style="display:none;">
+          <div class="hero-wrap">
+            <div class="playlist-hero">
+              <div class="hero-cover pooled-thumb">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <circle cx="18" cy="16" r="3"/>
+                </svg>
+              </div>
+              <div class="hero-info">
+                <div class="hero-kicker">Bibliothèque mutualisée</div>
+                <h1 class="hero-title">Tous les titres</h1>
+                <div id="libraryHeroMeta" class="hero-meta">0 titres uniques</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="library-toolbar">
+            <div class="search-box">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="text" id="librarySearchInput" placeholder="Rechercher un titre, artiste ou playlist..." oninput="renderPooledTracks()" />
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="targetCustomSelect" style="display:none;height:36px;padding:0 12px;border-radius:999px;"></select>
+              <button id="addSelectionToCustomBtn" class="btn-ghost btn-sm" style="display:none;" onclick="addSelectedToExistingCustom()">
+                + Ajouter
+              </button>
+              <button id="createFromSelectionBtn" class="btn-spotify" style="height:38px;padding:0 20px;font-size:13px;" onclick="openCreateCustomFromSelection()">
+                + Nouvelle playlist
+              </button>
+            </div>
+          </div>
+
+          <div class="track-table-head">
+            <span style="text-align:center;">✓</span>
+            <span style="text-align:center;">#</span>
+            <span>Titre</span>
+            <span style="text-align:center;">Qualité</span>
+            <span style="text-align:right;">Durée</span>
+            <span style="text-align:center;">MP3</span>
+          </div>
+          <div id="pooledTrackList"></div>
+        </div>
+
+        <!-- VIEW: MA MONTRE -->
+        <div id="view-watch" class="page-container" style="display:none;">
+          <h1 class="page-title">Ma Forerunner 265</h1>
+
+          <div class="status-hero-card">
+            <div class="status-hero-left">
+              <div id="watchBigBadge" class="big-badge loading">
+                <div class="spinner"></div>
+              </div>
+              <div style="min-width:0;">
+                <div id="watchBigTitle" style="font-size:17px;font-weight:700;">Connexion en cours...</div>
+                <div id="watchBigSub" class="muted" style="margin-top:2px;">Lancement de Tailscale et du tunnel HTTPS</div>
+              </div>
+            </div>
+            <button id="verifyWatchBtn" class="btn-ghost btn-sm" onclick="verifyWatchConnection()">Vérifier</button>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h3>Paramètres SubMusic</h3>
+              <span class="muted" style="font-size:12px;">Subsonic API</span>
+            </div>
+            <div class="kv-list">
+              <div class="kv-row">
+                <span class="kv-label">Server Address</span>
+                <div class="kv-val">
+                  <span id="credUrl" class="selectable">—</span>
+                  <button class="copy-mini" onclick="copyText('credUrl')">Copier</button>
+                </div>
+              </div>
+              <div class="kv-row">
+                <span class="kv-label">Username</span>
+                <div class="kv-val">
+                  <span id="credUser" class="selectable">garmin</span>
+                  <button class="copy-mini" onclick="copyText('credUser')">Copier</button>
+                </div>
+              </div>
+              <div class="kv-row">
+                <span class="kv-label">API key</span>
+                <div class="kv-val">
+                  <span id="credPass">••••••••</span>
+                  <button class="copy-mini" onclick="togglePassVis()">Afficher</button>
+                  <button class="copy-mini" onclick="copyPassword()">Copier</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h3>Activité de la montre</h3>
+              <button class="copy-mini" onclick="loadEvents()">Actualiser</button>
+            </div>
+            <div id="eventsList" class="activity-list">
+              <span class="muted">En attente d'une synchronisation depuis la montre.</span>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <details>
+              <summary>Options avancées du tunnel ▾</summary>
+              <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <select id="tunnelModeSelect" onchange="onTunnelModeChange(this.value)">
+                    <option value="tailscale">Tailscale Funnel (URL fixe)</option>
+                    <option value="cloudflare_quick">Cloudflare Quick (temporaire)</option>
+                    <option value="cloudflare_named">Cloudflare Named</option>
+                    <option value="custom">URL HTTPS personnalisée</option>
+                  </select>
+                  <button class="btn-ghost btn-sm" onclick="startTunnel()">Relancer</button>
+                  <button class="btn-ghost btn-sm btn-subtle-danger" onclick="stopTunnel()">Couper</button>
+                </div>
+
+                <div id="extraNamedBox" style="display:none;gap:8px;flex-direction:column;">
+                  <input type="password" id="cfTokenInput" placeholder="Token Cloudflare Tunnel" />
+                  <input type="text" id="cfPublicUrlInput" placeholder="https://music.tondomaine.com" />
+                  <button class="btn-ghost btn-sm" style="align-self:flex-start;" onclick="saveTunnelExtra()">Enregistrer</button>
+                </div>
+
+                <div id="extraCustomBox" style="display:none;gap:8px;">
+                  <input type="text" id="customPublicUrlInput" style="flex:1;" placeholder="https://music.tondomaine.com" />
+                  <button class="btn-ghost btn-sm" onclick="saveTunnelExtra()">Enregistrer</button>
+                </div>
+
+                <div id="tunnelErrorLine" style="display:none;color:var(--danger);font-size:12.5px;"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- VIEW: PRÉFÉRENCES -->
+        <div id="view-settings" class="page-container" style="display:none;">
+          <h1 class="page-title">Préférences</h1>
+
+          <div class="section-block">
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Qualité audio</div>
+                <div class="pref-desc">AAC direct garde le flux natif YouTube Music sans double compression (Forerunner 265 compatible)</div>
+              </div>
+              <select id="bitrateSelect">
+                <option value="aac">AAC direct (sans réencodage — recommandé)</option>
+                <option value="128">MP3 128 kbps</option>
+                <option value="192">MP3 192 kbps</option>
+                <option value="256">MP3 256 kbps</option>
+                <option value="320">MP3 320 kbps</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Limite par playlist</div>
+                <div class="pref-desc">Protège la mémoire RAM de la montre</div>
+              </div>
+              <input type="number" id="maxTracksInput" min="10" max="300" style="width:92px;" />
+            </div>
+
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Synchronisation auto en arrière-plan</div>
+                <div class="pref-desc">Met à jour tes playlists tant que l'app est ouverte</div>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="autoSyncToggle" />
+              </label>
+            </div>
+
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Démarrer avec Windows</div>
+                <div class="pref-desc">Laisse désactivé si tu préfères ouvrir l'app uniquement au besoin</div>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="winStartupToggle" onchange="toggleWindowsStartup(this.checked)" />
+              </label>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h3>Accès SubMusic & Stockage</h3>
+              <span id="storageSummary" class="muted" style="font-size:12px;">0 Mo</span>
+            </div>
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Nom d'utilisateur</div>
+              </div>
+              <input type="text" id="subsonicUserInput" style="width:200px;" />
+            </div>
+            <div class="pref-row">
+              <div>
+                <div class="pref-title">Mot de passe (API key)</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="text" id="subsonicPassInput" style="width:170px;" />
+                <button class="btn-ghost btn-sm" onclick="regeneratePassword()">Nouveau</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px;">
+              <button class="btn-ghost btn-sm" onclick="cleanupOrphans()">Nettoyer les MP3 inutilisés</button>
+              <button class="btn-spotify" style="height:38px;padding:0 22px;" onclick="saveSettings()">Enregistrer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ADD PLAYLIST MODAL (URL or YT Music Account) -->
+  <div id="addModal" class="modal-overlay" onclick="if(event.target===this) closeAddModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Ajouter une playlist</h2>
+        <button class="icon-btn" onclick="closeAddModal()">✕</button>
+      </div>
+      <div class="seg-tabs">
+        <button id="seg-url" class="seg-btn active" onclick="switchModalTab('url')">Lien</button>
+        <button id="seg-account" class="seg-btn" onclick="switchModalTab('account')">YouTube Music</button>
+        <button id="seg-tidal" class="seg-btn" onclick="switchModalTab('tidal')">Tidal</button>
+        <button id="seg-custom" class="seg-btn" onclick="switchModalTab('custom')">Créer perso</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-url">
+          <p class="muted" style="margin-bottom:12px;">Colle l'URL d'une playlist <strong>YouTube Music</strong>, <strong>YouTube</strong> ou <strong>Tidal</strong>.</p>
+          <div style="display:flex;gap:10px;">
+            <input
+              type="text"
+              id="playlistUrlInput"
+              style="flex:1;"
+              placeholder="https://music.youtube.com/playlist?... ou https://tidal.com/browse/playlist/..."
+              onkeydown="if(event.key==='Enter') addPlaylistFromUrl()"
+            />
+            <button id="addUrlBtn" class="btn-spotify" style="height:40px;padding:0 20px;" onclick="addPlaylistFromUrl()">Ajouter</button>
+          </div>
+        </div>
+
+        <div id="modal-tidal" style="display:none;">
+          <div id="tidalDisconnectedBox">
+            <p class="muted" style="margin-bottom:14px;">Connecte ton compte <strong>Tidal</strong> en 1 clic pour importer toutes tes playlists (privées et publiques).</p>
+            <button id="connectTidalBtn" class="btn-spotify" style="height:38px;padding:0 20px;" onclick="startTidalLogin()">Connecter Tidal</button>
+            <div id="tidalOauthBox" style="display:none;margin-top:14px;padding:12px 14px;border-radius:8px;background:#222;">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div class="spinner sm"></div>
+                <span style="font-size:13px;font-weight:600;">Valide la connexion sur Tidal :</span>
+              </div>
+              <a id="tidalVerifyLink" href="#" target="_blank" style="color:var(--accent);font-weight:700;font-size:13.5px;word-break:break-all;"></a>
+              <div id="tidalCodeHint" class="muted" style="margin-top:6px;font-size:12px;"></div>
+            </div>
+          </div>
+
+          <div id="tidalConnectedBox" style="display:none;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <span class="muted">Compte Tidal connecté</span>
+              <div style="display:flex;gap:8px;">
+                <button class="copy-mini" onclick="loadTidalLibrary()">Actualiser</button>
+                <button class="copy-mini" style="color:var(--danger);" onclick="disconnectTidalAccount()">Déconnecter</button>
+              </div>
+            </div>
+            <div id="tidalLibraryList" class="ytm-list"></div>
+          </div>
+        </div>
+
+        <div id="modal-custom" style="display:none;">
+          <p id="customModalHint" class="muted" style="margin-bottom:12px;">Crée ta propre playlist à partir des titres déjà importés dans ta bibliothèque.</p>
+          <div style="display:flex;gap:10px;">
+            <input
+              type="text"
+              id="customPlaylistNameInput"
+              style="flex:1;"
+              placeholder="Ex : Fractionné, Semi-Marathon, Favoris..."
+              onkeydown="if(event.key==='Enter') createCustomPlaylist()"
+            />
+            <button id="createCustomBtn" class="btn-spotify" style="height:40px;padding:0 20px;" onclick="createCustomPlaylist()">Créer</button>
+          </div>
+        </div>
+
+        <div id="modal-account" style="display:none;">
+          <div id="ytmDisconnectedBox">
+            <p class="muted">Connecte ton compte une seule fois pour importer tes playlists privées et tes Titres Likés.</p>
+            <ol class="steps-mini">
+              <li>Ouvre <a href="https://music.youtube.com" target="_blank" style="color:var(--accent);">music.youtube.com</a> (connecté).</li>
+              <li><code>F12</code> → <strong>Réseau</strong> → filtre <code>browse</code> → clique sur <em>Bibliothèque</em>.</li>
+              <li>Clic droit sur une requête <code>browse</code> → <strong>Copier en tant que cURL</strong>, puis colle ci-dessous.</li>
+            </ol>
+            <textarea id="ytmHeadersInput" rows="4" style="width:100%;margin-bottom:12px;" placeholder="Colle ici le cURL ou les en-têtes réseau..."></textarea>
+            <button id="connectYtmBtn" class="btn-spotify" style="height:38px;padding:0 20px;" onclick="connectYtmAccount()">Connecter</button>
+          </div>
+
+          <div id="ytmConnectedBox" style="display:none;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <span class="muted">Compte YouTube Music connecté</span>
+              <div style="display:flex;gap:8px;">
+                <button class="copy-mini" onclick="loadYtmLibrary()">Actualiser</button>
+                <button class="copy-mini" style="color:var(--danger);" onclick="disconnectYtmAccount()">Déconnecter</button>
+              </div>
+            </div>
+            <div id="ytmLibraryList" class="ytm-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="qualityPopover" class="q-popover"></div>
+  <div id="toast" class="toast"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>
