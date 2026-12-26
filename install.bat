@@ -15,7 +15,7 @@ echo [2/3] Installation des dependances...
 ".venv\Scripts\pip.exe" install -r requirements.txt
 
 echo [3/3] Creation du raccourci Bureau GarminYTM Sync...
-powershell -NoProfile -Command "$wsh = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); $sc = $wsh.CreateShortcut((Join-Path $desk 'GarminYTM Sync.lnk')); $sc.TargetPath = (Join-Path '%~dp0' '.venv\Scripts\pythonw.exe'); $sc.Arguments = '\"' + (Join-Path '%~dp0' 'desktop_app.py') + '\"'; $sc.WorkingDirectory = '%~dp0'; $sc.IconLocation = (Join-Path '%~dp0' 'app.ico'); $sc.Save()"
+powershell -NoProfile -Command "$wsh = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); $sc = $wsh.CreateShortcut((Join-Path $desk 'GarminYTM Sync.lnk')); $sc.TargetPath = (Join-Path '%~dp0' '.venv\Scripts\pythonw.exe'); $sc.Arguments = '\"' + (Join-Path '%~dp0' 'desktop_app.py') + '\"'; $sc.WorkingDirectory = '%~dp0'; $sc.IconLocation = (Join-Path '%~dp0' 'assets\app.ico'); $sc.Save()"
 
 echo.
 echo Installation terminee ! Double-clique sur "GarminYTM Sync" sur ton Bureau.

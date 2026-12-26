@@ -69,7 +69,7 @@ def is_windows_startup_enabled() -> bool:
 def set_windows_startup(enabled: bool) -> bool:
     target = _startup_vbs_path()
     if enabled:
-        launcher = ROOT_DIR / "Lancer en arriere-plan.vbs"
+        launcher = ROOT_DIR / "scripts" / "start-headless.vbs"
         target.parent.mkdir(parents=True, exist_ok=True)
         vbs_code = (
             'Set WshShell = CreateObject("WScript.Shell")\n'
